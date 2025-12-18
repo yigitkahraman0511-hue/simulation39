@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Yiğit'in Avrupa Kupaları - Full Detay</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0b0e11; color: #e0e0e0; padding: 20px; }
+        .container { width: 98%; max-width: 1250px; margin: auto; background: #1a1d21; padding: 25px; border-radius: 15px; border: 1px solid #333; box-shadow: 0 0 30px rgba(0,0,0,0.7); }
+        .action-area { text-align: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 2px solid #333; }
+        .sim-btn { background: #00ff85; color: #0b0e11; padding: 18px 40px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 20px; transition: 0.3s; }
+        .sim-btn:hover { background: #00cc6a; transform: scale(1.02); }
+        .nav-tabs { display: flex; gap: 10px; margin-bottom: 25px; justify-content: center; }
+        .tab-btn { padding: 12px 25px; cursor: pointer; border: none; background: #3d195d; color: white; border-radius: 8px; font-weight: bold; }
+        .tab-btn.active { background: #00ff85; color: #0b0e11; }
+        .grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        table { width: 100%; border-collapse: collapse; background: #111418; border-radius: 8px; overflow: hidden; font-size: 13px; }
+        th, td { padding: 10px; text-align: center; border-bottom: 1px solid #222; }
+        th { background: #25282c; color: #00ff85; }
+        .ko-stage { background: #111418; padding: 15px; border-radius: 10px; border-left: 5px solid #ff0055; margin-bottom: 15px; }
+        .match-card { background: #1a1d21; padding: 8px; margin: 5px 0; border-radius: 4px; border: 1px solid #333; display: flex; justify-content: space-between; font-size: 12px; }
+        .winner { color: #00ff85; font-weight: bold; }
+        .score-box { background: #333; padding: 2px 8px; border-radius: 4px; font-family: monospace; font-weight: bold; }
+        h3, h4 { margin-top: 0; color: #00ff85; text-transform: uppercase; }
+        .top8 { background: rgba(0, 255, 133, 0.05); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="action-area">
+        <h1>🏆 UEFA 2024/25 Swiss & Knockout Manager</h1>
+        <button class="sim-btn" onclick="startSimulation()">YENİ SEZONU SİMÜLE ET</button>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" id="btn-CL" onclick="switchCup('CL')">Champions League</button>
+        <button class="tab-btn" id="btn-UEL" onclick="switchCup('UEL')">Europa League</button>
+        <button class="tab-btn" id="btn-UECL" onclick="switchCup('UECL')">Conference League</button>
+    </div>
+
+    <div id="content" class="grid-layout hidden">
+        <div id="league-side">
+            <h3>Swiss League Tablosu</h3>
+            <table>
+                <thead>
+                    <tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AV</th><th>P</th></tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+
+        <div id="ko-side">
+            <h3>Eleme Turları Detayı</h3>
+            <div id="ko-container" style="max-height: 800px; overflow-y: auto; padding-right: 10px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentCup = 'CL';
+    let db = { CL: {}, UEL: {}, UECL: {} };
+
+    const rawTeams = [
+        {name: "Man City", p: 95, fixed: true}, {name: "Real Madrid", p: 95, fixed: true}, {name: "Arsenal", p: 93, fixed: true}, {name: "Liverpool", p: 92, fixed: true},
+        {name: "Bayern", p: 94, fixed: true}, {name: "Inter", p: 93, fixed: true}, {name: "PSG", p: 93, fixed: true}, {name: "Barcelona", p: 92, fixed: true},
+        {name: "Leverkusen", p: 91}, {name: "Dortmund", p: 89}, {name: "Juventus", p: 89}, {name: "Milan", p: 88}, {name: "Atletico", p: 90},
+        {name: "Napoli", p: 87}, {name: "Atalanta", p: 86}, {name: "Leipzig", p: 87}, {name: "Benfica", p: 85}, {name: "Porto", p: 84},
+        {name: "Fenerbahçe", p: 82}, {name: "Galatasaray", p: 82}, {name: "Besiktas", p: 80}, {name: "Ajax", p: 84}, {name: "Sporting", p: 85},
+        {name: "Aston Villa", p: 85}, {name: "Roma", p: 85}, {name: "Lazio", p: 83}, {name: "Girona", p: 83}, {name: "Feyenoord", p: 81},
+        {name: "PSV", p: 82}, {name: "Marseille", p: 84}, {name: "Lyon", p: 83}, {name: "Monaco", p: 84}, {name: "Lille", p: 82},
+        {name: "Brugge", p: 79}, {name: "Salzburg", p: 79}, {name: "Shakhtar", p: 78}, {name: "Celtic", p: 78}, {name: "Young Boys", p: 77},
+        {name: "PAOK", p: 77}, {name: "Olympiakos", p: 80}, {name: "Sparta Prag", p: 76}, {name: "Dinamo Zagreb", p: 75},
+        {name: "Slavia Prag", p: 76}, {name: "Sturm Graz", p: 74}, {name: "Braga", p: 79}, {name: "AZ Alkmaar", p: 78},
+        {name: "Bologna", p: 81}, {name: "Girona", p: 83}, {name: "Nice", p: 80}, {name: "Frankfurt", p: 82},
+        {name: "Malmö", p: 73}, {name: "Bodo/Glimt", p: 75}, {name: "Villarreal", p: 83}, {name: "West Ham", p: 82},
+        {name: "Hoffenheim", p: 78}, {name: "Trabzonspor", p: 77}, {name: "Anderlecht", p: 76}, {name: "Legia", p: 73},
+        {name: "Basel", p: 78}, {name: "Zurich", p: 72}, {name: "Rapid Wien", p: 73}, {name: "Gent", p: 75}
+    ];
+
+    function startSimulation() {
+        let pool = [...rawTeams].map(t => ({...t, currentP: t.p + (Math.random()*6-3)})).sort((a,b) => b.currentP - a.currentP);
+        
+        db.CL.teams = pool.filter(t => t.fixed || Math.random() > 0.3).slice(0, 36);
+        let used = db.CL.teams.map(t => t.name);
+        db.UEL.teams = pool.filter(t => !used.includes(t.name)).slice(0, 36);
+        used.push(...db.UEL.teams.map(t => t.name));
+        db.UECL.teams = pool.filter(t => !used.includes(t.name)).slice(0, 36);
+
+        ['CL', 'UEL', 'UECL'].forEach(cup => {
+            let teams = db[cup].teams.map(t => ({...t, o:0, g:0, b:0, m:0, ag:0, yg:0, pts:0}));
+            let rounds = cup === 'UECL' ? 6 : 8;
+            
+            // Swiss Logic
+            for(let i=0; i<36; i++){
+                for(let j=1; j<=rounds/2; j++){
+                    let op = (i + j) % 36;
+                    let res = playMatch(teams[i], teams[op]);
+                    teams[i].o++; teams[op].o++;
+                    teams[i].ag += res.s1; teams[i].yg += res.s2;
+                    teams[op].ag += res.s2; teams[op].yg += res.s1;
+                    if(res.s1 > res.s2) { teams[i].pts += 3; teams[i].g++; teams[op].m++; }
+                    else if(res.s1 < res.s2) { teams[op].pts += 3; teams[op].g++; teams[i].m++; }
+                    else { teams[i].pts += 1; teams[op].pts += 1; teams[i].b++; teams[op].b++; }
+                }
+            }
+            teams.sort((a,b) => b.pts - a.pts || (b.ag-b.yg)-(a.ag-a.yg));
+            db[cup].tableData = teams;
+            db[cup].bracket = runFullKnockout(teams);
+        });
+
+        document.getElementById('content').classList.remove('hidden');
+        switchCup(currentCup);
+    }
+
+    function playMatch(t1, t2) {
+        let s1 = Math.floor(Math.random()*2);
+        let s2 = Math.floor(Math.random()*2);
+        let diff = (t1.p - t2.p) / 10;
+        if(diff > 0) s1 += Math.round(Math.random()*diff); else s2 += Math.round(Math.random()*Math.abs(diff));
+        return {s1, s2};
+    }
+
+    function playTie(t1, t2, isFinal = false) {
+        if(isFinal) {
+            let res = playMatch(t1, t2);
+            if(res.s1 === res.s2) {
+                let p1 = 5 + Math.floor(Math.random()*3);
+                let p2 = p1 + (Math.random() > 0.5 ? 1 : -1);
+                return {winner: p1>p2?t1:t2, log: `${t1.name} ${res.s1}-${res.s2} ${t2.name} (P: ${p1}-${p2})`};
+            }
+            return {winner: res.s1>res.s2?t1:t2, log: `${t1.name} ${res.s1}-${res.s2} ${t2.name}`};
+        }
+        let m1 = playMatch(t1, t2);
+        let m2 = playMatch(t2, t1);
+        let agg1 = m1.s1 + m2.s2;
+        let agg2 = m1.s2 + m2.s1;
+        let log = `${t1.name} [${agg1}-${agg2}] ${t2.name} (${m1.s1}-${m1.s2} / ${m2.s2}-${m2.s1})`;
+        if(agg1 === agg2) {
+            let p1 = 4 + Math.floor(Math.random()*4);
+            let p2 = p1 + (Math.random() > 0.5 ? 1 : -1);
+            return {winner: p1>p2?t1:t2, log: log + ` P: ${p1}-${p2}`};
+        }
+        return {winner: agg1>agg2?t1:t2, log: log};
+    }
+
+    function runFullKnockout(teams) {
+        let stages = {po: [], s16: [], qf: [], sf: [], f: ""};
+        
+        // Play-off (9-24)
+        let poWinners = [];
+        for(let i=0; i<8; i++) {
+            let res = playTie(teams[i+8], teams[23-i]);
+            stages.po.push(res.log); poWinners.push(res.winner);
+        }
+
+        // Son 16
+        let s16Teams = [...teams.slice(0,8), ...poWinners].sort(() => Math.random()-0.5);
+        let qfTeams = [];
+        for(let i=0; i<8; i++) {
+            let res = playTie(s16Teams[i*2], s16Teams[i*2+1]);
+            stages.s16.push(res.log); qfTeams.push(res.winner);
+        }
+
+        // Çeyrek
+        let sfTeams = [];
+        for(let i=0; i<4; i++) {
+            let res = playTie(qfTeams[i*2], qfTeams[i*2+1]);
+            stages.qf.push(res.log); sfTeams.push(res.winner);
+        }
+
+        // Yarı
+        let fTeams = [];
+        for(let i=0; i<2; i++) {
+            let res = playTie(sfTeams[i*2], sfTeams[i*2+1]);
+            stages.sf.push(res.log); fTeams.push(res.winner);
+        }
+
+        // Final
+        stages.f = playTie(fTeams[0], fTeams[1], true).log;
+        return stages;
+    }
+
+    function switchCup(cup) {
+        currentCup = cup;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-'+cup).classList.add('active');
+        
+        const data = db[cup];
+        let tBody = "";
+        data.tableData.forEach((t, i) => {
+            let cls = i < 8 ? "top8" : "";
+            tBody += `<tr class="${cls}"><td>${i+1}</td><td><b>${t.name}</b></td><td>${t.o}</td><td>${t.g}</td><td>${t.b}</td><td>${t.m}</td><td>${t.ag-t.yg}</td><td><b>${t.pts}</b></td></tr>`;
+        });
+        document.getElementById('table-body').innerHTML = tBody;
+
+        let koHtml = `<div class="ko-stage"><h4>🏆 FİNAL</h4><div class="winner" style="font-size:16px">${data.bracket.f}</div></div>`;
+        koHtml += renderStage("Yarı Final", data.bracket.sf);
+        koHtml += renderStage("Çeyrek Final", data.bracket.qf);
+        koHtml += renderStage("Son 16", data.bracket.s16);
+        koHtml += renderStage("Play-off (Eleme)", data.bracket.po);
+        document.getElementById('ko-container').innerHTML = koHtml;
+    }
+
+    function renderStage(title, matches) {
+        return `<div class="ko-stage"><h4>${title}</h4>` + matches.map(m => `<div class="match-card">${m}</div>`).join("") + `</div>`;
+    }
+</script>
+</body>
+</html>
+
